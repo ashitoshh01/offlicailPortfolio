@@ -144,14 +144,7 @@ export const DATA = {
       start: "December 2026",
       end: "Present",
       description:
-        "Developing an end-to-end Faculty Recruitment Portal with an automated, rule-based scrutiny engine to evaluate candidate eligibility against UGC and AICTE criteria with detailed classifications and rejection reasons. Building role-based dashboards for applicants, recruiters, and administrators featuring application tracking, bulk Excel processing, candidate shortlisting, backend REST APIs, SQL integration, Cloudinary document storage, and deployment.",
-      technologies: [
-        "React.js",
-        "Node.js",
-        "SQL",
-        "Cloudinary",
-        "REST APIs",
-      ],
+        "Independently built and deployed a university-wide Faculty Recruitment Portal from application to shortlisting. Engineered a rule-based UGC/AICTE scrutiny engine with criterion-level justifications, role-based workflows, and bulk processing.",
     },
     {
       company: "E-Vakili",

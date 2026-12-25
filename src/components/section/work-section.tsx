@@ -1,7 +1,6 @@
 "use client";
 import { useState } from "react";
 import Image from "next/image";
-import { Badge } from "@/components/ui/badge";
 import { DATA } from "@/data/resume";
 
 const MONTH_MAP: Record<string, string> = {
@@ -73,11 +72,6 @@ export default function WorkSection() {
           ("companyShort" in work && (work.companyShort as string)) ||
           (work.company.includes("Google Student Ambassador") ? "GSA" : null);
 
-        const technologies =
-          "technologies" in work && Array.isArray(work.technologies)
-            ? work.technologies
-            : null;
-
         return (
           <div key={work.company} className="w-full grid gap-2">
             <div className="flex items-center gap-x-3 justify-between w-full text-left">
@@ -107,19 +101,6 @@ export default function WorkSection() {
             {work.description && (
               <div className="p-0 ml-11 md:ml-13 text-xs sm:text-sm text-muted-foreground leading-relaxed">
                 {work.description}
-              </div>
-            )}
-            {technologies && technologies.length > 0 && (
-              <div className="ml-11 md:ml-13 flex flex-wrap gap-1 pt-0.5">
-                {technologies.map((tech) => (
-                  <Badge
-                    key={tech}
-                    className="text-[11px] font-medium border border-border h-6 w-fit px-2"
-                    variant="outline"
-                  >
-                    {tech}
-                  </Badge>
-                ))}
               </div>
             )}
           </div>

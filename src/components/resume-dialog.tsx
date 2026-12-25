@@ -1,7 +1,7 @@
-/* eslint-disable @next/next/no-img-element */
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import {
   Dialog,
   DialogContent,
@@ -158,9 +158,12 @@ export function ResumeDialog({
                     <span className="text-[11px] text-muted-foreground/80">Experience & Projects</span>
                   </div>
                   <div className="bg-white rounded-lg shadow-md border border-neutral-200 overflow-hidden">
-                    <img
+                    <Image
                       src="/resume-page-1.png"
                       alt="Ashitosh Lavhate Resume - Page 1"
+                      width={1241}
+                      height={1754}
+                      sizes="(max-width: 768px) 100vw, 760px"
                       className="w-full h-auto block select-none"
                     />
                   </div>
@@ -177,9 +180,12 @@ export function ResumeDialog({
                     <span className="text-[11px] text-muted-foreground/80">Achievements & Leadership</span>
                   </div>
                   <div className="bg-white rounded-lg shadow-md border border-neutral-200 overflow-hidden">
-                    <img
+                    <Image
                       src="/resume-page-2.png"
                       alt="Ashitosh Lavhate Resume - Page 2"
+                      width={1241}
+                      height={1754}
+                      sizes="(max-width: 768px) 100vw, 760px"
                       className="w-full h-auto block select-none"
                     />
                   </div>

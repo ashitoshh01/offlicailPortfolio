@@ -1,9 +1,9 @@
-/* eslint-disable @next/next/no-img-element */
 "use client";
 
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { ArrowUpRight } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import Markdown from "react-markdown";
@@ -16,12 +16,12 @@ function ProjectImage({ src, alt }: { src: string; alt: string }) {
   }
 
   return (
-    <img
+    <Image
       src={src}
       alt={`Screenshot of ${alt}`}
-      width={600}
-      height={300}
-      loading="lazy"
+      width={1024}
+      height={576}
+      sizes="(max-width: 640px) 100vw, 400px"
       className="w-full h-48 object-cover"
       onError={() => setImageError(true)}
     />

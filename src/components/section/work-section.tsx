@@ -1,6 +1,6 @@
-/* eslint-disable @next/next/no-img-element */
 "use client";
 import { useState } from "react";
+import Image from "next/image";
 import { Badge } from "@/components/ui/badge";
 import { DATA } from "@/data/resume";
 
@@ -16,12 +16,12 @@ function LogoImage({ src, alt }: { src: string; alt: string }) {
   }
 
   return (
-    <img
+    <Image
       src={src}
       alt={`${alt} logo`}
       width={40}
       height={40}
-      loading="lazy"
+      sizes="(max-width: 768px) 32px, 40px"
       className="size-8 md:size-10 p-1 border rounded-full shadow ring-2 ring-border overflow-hidden object-contain flex-none bg-white"
       onError={() => setImageError(true)}
     />

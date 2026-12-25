@@ -1,8 +1,7 @@
-/* eslint-disable @next/next/no-img-element */
 import BlurFade from "@/components/magicui/blur-fade";
 import BlurFadeText from "@/components/magicui/blur-fade-text";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { DATA } from "@/data/resume";
+import Image from "next/image";
 import Link from "next/link";
 import Markdown from "react-markdown";
 import ContactSection from "@/components/section/contact-section";
@@ -44,12 +43,20 @@ export default function Page() {
               />
             </div>
             <BlurFade delay={BLUR_FADE_DELAY} className="order-1 md:order-2">
-              <Avatar className="size-24 md:size-32 border rounded-full shadow-lg ring-4 ring-muted">
-                <AvatarImage alt={`Portrait of ${DATA.name}`} src={DATA.avatarUrl} className="object-cover" />
-                <AvatarFallback className="text-xl md:text-2xl font-bold bg-muted text-foreground">
-                  {DATA.initials}
-                </AvatarFallback>
-              </Avatar>
+              <div className="relative size-24 md:size-32 border rounded-full shadow-lg ring-4 ring-muted overflow-hidden bg-muted flex-none">
+                <Image
+                  alt={`Portrait of ${DATA.name}`}
+                  src={DATA.avatarUrl}
+                  width={128}
+                  height={128}
+                  preload
+                  fetchPriority="high"
+                  loading="eager"
+                  quality={90}
+                  sizes="(max-width: 768px) 96px, 128px"
+                  className="size-full object-cover"
+                />
+              </div>
             </BlurFade>
           </div>
         </div>
@@ -90,13 +97,13 @@ export default function Page() {
                 <>
                   <div className="flex items-start gap-x-3 flex-1 min-w-0">
                     {education.logoUrl ? (
-                      <img
+                      <Image
                         src={education.logoUrl}
                         alt={`${education.school} logo`}
                         width={40}
                         height={40}
-                        loading="lazy"
-                        className="size-8 md:size-10 border rounded-full shadow ring-2 ring-border overflow-hidden object-contain flex-none"
+                        sizes="(max-width: 768px) 32px, 40px"
+                        className="size-8 md:size-10 border rounded-full shadow ring-2 ring-border overflow-hidden object-contain flex-none bg-white"
                       />
                     ) : (
                       <div className="size-8 md:size-10 p-1 border rounded-full shadow ring-2 ring-border bg-muted flex-none flex items-center justify-center font-bold text-xs text-muted-foreground uppercase select-none">

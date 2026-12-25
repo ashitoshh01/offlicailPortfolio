@@ -115,7 +115,7 @@ export const DATA = {
     { href: "/blog", icon: NotebookIcon, label: "Blog" },
   ],
   contact: {
-    email: "ashitoshlavhate2@gmail.com",
+    email: "lavhateashitosh01@gmail.com",
     tel: "+91 9518352166",
     social: {
       GitHub: {
@@ -134,6 +134,25 @@ export const DATA = {
   },
 
   work: [
+    {
+      company: "DES Pune University",
+      href: "https://despu.edu.in",
+      badges: [],
+      location: "Pune, Maharashtra, India",
+      title: "Full Stack Developer Intern",
+      logoUrl: "/companies/despu.png",
+      start: "December 2026",
+      end: "Present",
+      description:
+        "Developing an end-to-end Faculty Recruitment Portal with an automated, rule-based scrutiny engine to evaluate candidate eligibility against UGC and AICTE criteria with detailed classifications and rejection reasons. Building role-based dashboards for applicants, recruiters, and administrators featuring application tracking, bulk Excel processing, candidate shortlisting, backend REST APIs, SQL integration, Cloudinary document storage, and deployment.",
+      technologies: [
+        "React.js",
+        "Node.js",
+        "SQL",
+        "Cloudinary",
+        "REST APIs",
+      ],
+    },
     {
       company: "E-Vakili",
       href: "#",
@@ -323,6 +342,21 @@ export const DATA = {
     },
   ],
   hackathons: [
+    {
+      title: "HackWith Pune — National Finalist",
+      dates: "2026",
+      location: "HackWith Pune · In Partnership with WeCodeCoders · National",
+      win: "Top 1% Nationwide",
+      featured: true,
+      metrics: [
+        "1,092 Participating Teams",
+        "Top 10 National Finalist",
+      ],
+      description:
+        "Secured 9th position among approximately 1,092 teams from across India, emerging as a National Finalist and finishing in the Top 10 at HackWith Pune, a national-level hackathon organized in partnership with WeCodeCoders.",
+      image: "/hackathons/wecodecoders.png",
+      links: [],
+    },
     {
       title: "Google Student Ambassador — Gemini",
       dates: "2026",

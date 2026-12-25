@@ -25,64 +25,93 @@ export default function HackathonsSection() {
           </div>
         </div>
         <Timeline>
-          {DATA.hackathons.map((hackathon) => (
-            <TimelineItem key={hackathon.title + hackathon.dates} className="w-full flex items-start justify-between gap-6 sm:gap-10">
-              <TimelineConnectItem className="flex items-start justify-center">
-                {hackathon.image ? (
-                  <img
-                    src={hackathon.image}
-                    alt={`${hackathon.title} logo`}
-                    width={40}
-                    height={40}
-                    loading="lazy"
-                    className="size-10 bg-card z-10 shrink-0 overflow-hidden p-1.5 border rounded-full shadow ring-2 ring-border object-contain flex-none"
-                  />
-                ) : (
-                  <div className="size-10 bg-card z-10 shrink-0 overflow-hidden p-2 border rounded-full shadow ring-2 ring-border flex items-center justify-center text-primary flex-none">
-                    <Trophy className="size-4" />
+          {DATA.hackathons.map((hackathon) => {
+            const isFeatured = "featured" in hackathon && Boolean(hackathon.featured);
+            const metrics =
+              "metrics" in hackathon && Array.isArray(hackathon.metrics)
+                ? hackathon.metrics
+                : null;
+
+            return (
+              <TimelineItem key={hackathon.title + hackathon.dates} className="w-full flex items-start justify-between gap-6 sm:gap-10">
+                <TimelineConnectItem className="flex items-start justify-center">
+                  {hackathon.image ? (
+                    <img
+                      src={hackathon.image}
+                      alt={`${hackathon.title} logo`}
+                      width={40}
+                      height={40}
+                      loading="lazy"
+                      className="size-10 bg-white z-10 shrink-0 overflow-hidden p-1.5 border rounded-full shadow ring-2 ring-border object-contain flex-none"
+                    />
+                  ) : (
+                    <div className="size-10 bg-card z-10 shrink-0 overflow-hidden p-2 border rounded-full shadow ring-2 ring-border flex items-center justify-center text-primary flex-none">
+                      <Trophy className="size-4" />
+                    </div>
+                  )}
+                </TimelineConnectItem>
+                <div className="flex flex-1 flex-col justify-start gap-1.5 min-w-0">
+                  {hackathon.dates && (
+                    <time className="text-xs text-muted-foreground">{hackathon.dates}</time>
+                  )}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="font-semibold leading-none text-base">{hackathon.title}</h3>
+                    {hackathon.win && (
+                      <Badge
+                        variant={isFeatured ? "default" : "secondary"}
+                        className={
+                          isFeatured
+                            ? "text-xs font-semibold gap-1.5 shadow-xs"
+                            : "text-xs font-medium"
+                        }
+                      >
+                        {isFeatured && <Trophy className="size-3" aria-hidden="true" />}
+                        {hackathon.win}
+                      </Badge>
+                    )}
                   </div>
-                )}
-              </TimelineConnectItem>
-              <div className="flex flex-1 flex-col justify-start gap-1.5 min-w-0">
-                {hackathon.dates && (
-                  <time className="text-xs text-muted-foreground">{hackathon.dates}</time>
-                )}
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="font-semibold leading-none text-base">{hackathon.title}</h3>
-                  {hackathon.win && (
-                    <Badge variant="secondary" className="text-xs font-medium">
-                      {hackathon.win}
-                    </Badge>
+                  {hackathon.location && (
+                    <p className="text-xs text-muted-foreground">{hackathon.location}</p>
+                  )}
+                  {hackathon.description && (
+                    <p className="text-sm text-muted-foreground leading-relaxed wrap-break-word">
+                      {hackathon.description}
+                    </p>
+                  )}
+                  {metrics && metrics.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pt-0.5">
+                      {metrics.map((metric) => (
+                        <Badge
+                          key={metric}
+                          variant="outline"
+                          className="text-[11px] font-medium border border-border h-6 w-fit px-2"
+                        >
+                          {metric}
+                        </Badge>
+                      ))}
+                    </div>
+                  )}
+                  {hackathon.links && hackathon.links.length > 0 && (
+                    <div className="mt-1 flex flex-row flex-wrap items-start gap-2">
+                      {hackathon.links.map((link: { href: string; icon: React.ReactNode; title: string }, idx: number) => (
+                        <Link
+                          href={link.href}
+                          key={idx}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          <Badge className="flex items-center gap-1.5 text-xs bg-primary text-primary-foreground">
+                            {link.icon}
+                            {link.title}
+                          </Badge>
+                        </Link>
+                      ))}
+                    </div>
                   )}
                 </div>
-                {hackathon.location && (
-                  <p className="text-xs text-muted-foreground">{hackathon.location}</p>
-                )}
-                {hackathon.description && (
-                  <p className="text-sm text-muted-foreground leading-relaxed wrap-break-word">
-                    {hackathon.description}
-                  </p>
-                )}
-                {hackathon.links && hackathon.links.length > 0 && (
-                  <div className="mt-1 flex flex-row flex-wrap items-start gap-2">
-                    {hackathon.links.map((link: { href: string; icon: React.ReactNode; title: string }, idx: number) => (
-                      <Link
-                        href={link.href}
-                        key={idx}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        <Badge className="flex items-center gap-1.5 text-xs bg-primary text-primary-foreground">
-                          {link.icon}
-                          {link.title}
-                        </Badge>
-                      </Link>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </TimelineItem>
-          ))}
+              </TimelineItem>
+            );
+          })}
         </Timeline>
       </div>
     </div>

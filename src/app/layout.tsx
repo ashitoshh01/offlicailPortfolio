@@ -2,6 +2,7 @@ import Navbar from "@/components/navbar";
 import { ThemeProvider } from "@/components/theme-provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { DATA } from "@/data/resume";
+import { SEO } from "@/data/seo";
 import { cn } from "@/lib/utils";
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
@@ -30,12 +31,12 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  metadataBase: new URL(DATA.url),
+  metadataBase: new URL(SEO.url),
   title: {
-    default: `${DATA.name} — Full-Stack Developer & Computer Science Engineer`,
-    template: `%s | ${DATA.name}`,
+    default: SEO.title,
+    template: SEO.titleTemplate,
   },
-  description: `${DATA.name} is a Computer Science undergraduate and software engineer building full-stack applications, backend systems, developer tools, and practical software products.`,
+  description: SEO.description,
   keywords: [
     "Ashitosh Lavhate",
     "Full-Stack Developer",
@@ -48,26 +49,26 @@ export const metadata: Metadata = {
     "Pune Developer",
     "Portfolio",
   ],
-  authors: [{ name: DATA.name, url: DATA.url }],
-  creator: DATA.name,
-  publisher: DATA.name,
-  applicationName: `${DATA.name} Portfolio`,
+  authors: [{ name: SEO.siteName, url: SEO.url }],
+  creator: SEO.siteName,
+  publisher: SEO.siteName,
+  applicationName: SEO.siteName,
   alternates: {
-    canonical: DATA.url,
+    canonical: SEO.url,
   },
   openGraph: {
-    title: `${DATA.name} — Full-Stack Developer & Computer Science Engineer`,
-    description: `${DATA.name} is a Computer Science undergraduate and software engineer building full-stack applications, backend systems, developer tools, and practical software products.`,
-    url: DATA.url,
-    siteName: DATA.name,
-    locale: "en_US",
+    title: SEO.title,
+    description: SEO.description,
+    url: SEO.url,
+    siteName: SEO.siteName,
+    locale: SEO.locale,
     type: "website",
     images: [
       {
-        url: `${DATA.url}/opengraph-image`,
+        url: SEO.ogImage,
         width: 1200,
         height: 630,
-        alt: `${DATA.name} — Full-Stack Developer & Computer Science Engineer`,
+        alt: SEO.title,
       },
     ],
   },
@@ -84,9 +85,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: `${DATA.name} — Full-Stack Developer & Computer Science Engineer`,
-    description: `${DATA.name} is a Computer Science undergraduate and software engineer building full-stack applications, backend systems, developer tools, and practical software products.`,
-    images: [`${DATA.url}/opengraph-image`],
+    title: SEO.title,
+    description: SEO.description,
+    images: [SEO.ogImage],
   },
   manifest: "/manifest.webmanifest",
   icons: {
@@ -105,7 +106,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: DATA.name,
+    title: SEO.siteName,
   },
   verification: {
     google: "4e244e8becd0e9c7",
@@ -126,23 +127,24 @@ export default function RootLayout({
     "@graph": [
       {
         "@type": "WebSite",
-        "@id": `${DATA.url}/#website`,
-        name: `${DATA.name} — Portfolio`,
-        url: DATA.url,
-        description: DATA.description,
+        "@id": `${SEO.url}/#website`,
+        name: SEO.siteName,
+        alternateName: SEO.alternateSiteName,
+        url: SEO.url,
+        description: SEO.description,
         publisher: {
-          "@id": `${DATA.url}/#person`,
+          "@id": `${SEO.url}/#person`,
         },
         inLanguage: "en-US",
       },
       {
         "@type": "Person",
-        "@id": `${DATA.url}/#person`,
+        "@id": `${SEO.url}/#person`,
         name: DATA.name,
-        url: DATA.url,
-        image: `${DATA.url}${DATA.avatarUrl}`,
+        url: SEO.url,
+        image: `${SEO.url}${DATA.avatarUrl}`,
         jobTitle: "Software Engineer",
-        description: DATA.description,
+        description: SEO.description,
         email: `mailto:${DATA.contact.email}`,
         telephone: DATA.contact.tel,
         address: {

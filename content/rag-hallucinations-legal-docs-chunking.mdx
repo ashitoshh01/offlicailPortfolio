@@ -1,0 +1,45 @@
+---
+title: "Why RAG Chatbots Hallucinate on Legal Docs — And How Chunking Fixed Ours"
+publishedAt: "2026-02-11"
+updatedAt: "2026-02-11"
+author: "Ashitosh Lavhate"
+summary: "Lessons from shipping a RAG support assistant on E-Vakili: why naive character splitting fails on structured documents and how boundary-aware chunking + strict grounding solved it."
+---
+
+When you drop a vector database and an LLM together for a quick RAG prototype, it looks impressive on simple FAQ pages. Then you point the same pipeline at legal workflows, platform policies, and structured multi-section guides—like we did while building E-Vakili—and the chatbot starts blending rules from two different sections into one confident, completely wrong answer.
+
+Almost every hallucination we debugged traced back to **retrieval quality**, not the LLM itself.
+
+## Naive fixed-size chunking destroys context
+
+Splitting text every 500 characters without respecting document structure slices right through headings, numbered clauses, and exception lists. If Section 4.2 says *"Exemptions apply only when..."* and the chunk boundary cuts off the condition at the top of the next chunk, the retriever pulls half a rule and the model fills in the gap by guessing.
+
+Three changes fixed the majority of bad answers:
+
+1. **Structure-aware chunking:** Split along Markdown headings, numbered sections, and paragraph boundaries first, keeping a small overlapping window (`10–15%`) only within long sections, and prepend the parent section title to each chunk's text.
+2. **Metadata filtering before similarity search:** Tag every chunk with category, jurisdiction/role, and document version so support queries don't match unrelated workflows just because two paragraphs share similar keywords.
+3. **Hybrid retrieval over pure dense vectors:** Dense embeddings are great for paraphrased questions, but terrible at exact legal section numbers, form names, or error codes. Combining keyword/BM25 matching with vector similarity immediately surfaced exact matches that pure cosine search missed.
+
+```python title="chunk_with_headers.py"
+def build_chunks(sections: list[dict], max_chars: int = 900) -> list[dict]:
+    chunks = []
+    for sec in sections:
+        header = f"{sec['doc_title']} > {sec['heading']}"
+        paragraphs = sec["body"].split("\n\n")
+        buffer = ""
+
+        for para in paragraphs:
+            if len(buffer) + len(para) > max_chars and buffer:
+                chunks.append({"text": f"{header}\n{buffer.strip()}", "meta": sec["meta"]})
+                buffer = para
+            else:
+                buffer = f"{buffer}\n\n{para}" if buffer else para
+
+        if buffer.strip():
+            chunks.append({"text": f"{header}\n{buffer.strip()}", "meta": sec["meta"]})
+    return chunks
+```
+
+## Enforce refusal when retrieval is weak
+
+If the top retrieved chunks fall below a similarity threshold, passing them to the LLM anyway invites fabrication. Adding a strict grounding instruction—only answer from provided context, cite the section, and explicitly state when the knowledge base doesn't cover the question—made the assistant actually trustworthy for users.

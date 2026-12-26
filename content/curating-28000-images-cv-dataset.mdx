@@ -1,0 +1,49 @@
+---
+title: "Curating 28,000+ Images for a Computer Vision Dataset Without Losing Quality"
+publishedAt: "2026-07-28"
+updatedAt: "2026-07-28"
+author: "Ashitosh Lavhate"
+summary: "What building and publishing the 28,864-image IND-VNP dataset on IEEE DataPort taught me about deduplication, privacy blurring, and data-centric ML."
+---
+
+Most ML tutorials start with a clean benchmark dataset already neatly split into `train/` and `val/`. When we built and published **IND-VNP** (an Indian Vehicle and Number Plate dataset with 28,864 images on IEEE DataPort), almost all the real engineering happened *before* training a single model.
+
+If you train a detector on messy scraped or raw camera frames without systematic curation, tweaking learning rates or switching backbones barely moves the needle.
+
+## Finding near-duplicates before splitting `train` and `val`
+
+The sneakiest bug in vision datasets is **data leakage through near-identical frames**. If two frames extracted half a second apart from the same dashcam clip end up in `train` and `val`, your validation mAP shoots up artificially while real-world generalization stays poor.
+
+Before creating train/val/test splits:
+
+- Compute perceptual hashes (`pHash` / `dHash`) across all candidate images to cluster near-duplicates and burst captures.
+- Split **by source sequence or capture group**, never by shuffling individual frames blindly.
+
+## Balancing Indian plate variations and privacy
+
+Indian license plates vary wildly in the wild: two-line vs. single-line layouts, commercial yellow vs. private white vs. EV green plates, tilted camera angles, motion blur, and harsh night glare.
+
+1. **Stratified audits:** Track bounding-box aspect ratios, object pixel area distributions, and lighting conditions rather than just total image count. Tiny distant plates under `16x16` pixels behave very differently from foreground captures.
+2. **Paired raw and Gaussian-blurred splits:** Publishing public datasets involving vehicles raises obvious privacy concerns around identifiable number plates. Maintaining paired raw and Gaussian-blurred variants lets researchers benchmark vehicle detection safely in privacy-restricted settings without corrupting vehicle geometry.
+
+```python title="audit_dataset.py"
+from pathlib import Path
+import imagehash
+from PIL import Image
+
+def find_near_duplicates(image_dir: Path, max_distance: int = 4):
+    seen: list[tuple[imagehash.ImageHash, Path]] = []
+    duplicates: list[tuple[Path, Path]] = []
+
+    for path in sorted(image_dir.glob("*.jpg")):
+        with Image.open(path) as img:
+            h = imagehash.phash(img)
+        match = next((p for prev_h, p in seen if (h - prev_h) <= max_distance), None)
+        if match:
+            duplicates.append((path, match))
+        else:
+            seen.append((h, path))
+    return duplicates
+```
+
+Once we cleaned mislabeled boxes and dropped redundant burst frames, downstream detection precision improved more than any hyperparameter sweep we ran afterward.

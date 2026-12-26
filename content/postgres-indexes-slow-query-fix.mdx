@@ -1,0 +1,46 @@
+---
+title: "Postgres Indexes Explained After Watching a Simple Query Crawl"
+publishedAt: "2025-06-09"
+updatedAt: "2025-06-09"
+author: "Ashitosh Lavhate"
+summary: "How reading EXPLAIN ANALYZE taught me why queries that feel instant on 100 test rows stall in production—and how composite and GIN indexes fix them."
+---
+
+In local development, every database query looks fast. When your `users` or `messages` table only has 40 seed rows, a sequential scan takes under a millisecond, so you never notice missing indexes.
+
+The moment you load tens of thousands of records and add sorting, filtering, and text search, the same innocent ORM query suddenly spikes CPU and holds connections open for seconds.
+
+## Always check `EXPLAIN ANALYZE` before guessing
+
+Instead of randomly adding indexes to every column (which slows down `INSERT` and `UPDATE` operations), running `EXPLAIN ANALYZE` shows exactly how PostgreSQL executes your query:
+
+```sql title="inspect-query.sql"
+EXPLAIN ANALYZE
+SELECT id, title, created_at
+FROM announcements
+WHERE department_id = 4 AND status = 'published'
+ORDER BY created_at DESC
+LIMIT 20;
+```
+
+If the output says `Seq Scan on announcements` followed by `Rows Removed by Filter: 48200`, Postgres is reading the entire table from disk/memory just to throw 99% of it away.
+
+## Column order in composite B-tree indexes matters
+
+Creating separate single-column indexes on `department_id` and `created_at` is rarely as effective as one well-ordered composite index:
+
+```sql title="composite-index.sql"
+CREATE INDEX idx_announcements_dept_status_created
+ON announcements (department_id, status, created_at DESC);
+```
+
+Why this order? Equality filters (`department_id`, `status`) narrow the B-tree down first, and placing `created_at DESC` last lets Postgres walk the matching slice already in sorted order and stop as soon as it hits `LIMIT 20`. Put the range or `ORDER BY` column first, and it loses much of that pruning benefit.
+
+## Watch out for `ILIKE '%term%'` and N+1 queries
+
+Two other silent killers I ran into repeatedly:
+
+- **Leading-wildcard search:** A standard B-tree index cannot accelerate `WHERE name ILIKE '%sharma%'`. Enabling `pg_trgm` and adding a `GIN` trigram index makes substring search fast without immediately standing up a separate search engine.
+- **ORM N+1 loops:** Fetching 50 parent records and running one extra `SELECT` per row inside a loop multiplies network round-trips even when every individual query uses an index. Eager loading with a `JOIN` or `WHERE id = ANY($1)` keeps round-trips constant.
+
+Understanding how Postgres actually reads pages turned database tuning from guesswork into something measurable.

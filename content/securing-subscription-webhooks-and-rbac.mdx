@@ -1,0 +1,52 @@
+---
+title: "Securing Subscription Webhooks and Role-Based Access in a SaaS Backend"
+publishedAt: "2026-04-05"
+updatedAt: "2026-04-05"
+author: "Ashitosh Lavhate"
+summary: "How I built billing, Razorpay webhook verification, idempotency, and server-side plan enforcement for a three-tier SaaS platform without trusting client callbacks."
+---
+
+During my backend internship at Admatix, I worked on an admin analytics panel and three-tier Razorpay subscription billing for a WhatsApp automation platform. Payments and permissions are the two places in any SaaS where subtle shortcuts turn into real financial or security bugs.
+
+Here are the rules I learned to treat as non-negotiable when wiring billing to feature access.
+
+## Never unlock a paid plan from a frontend callback
+
+A classic mistake in payment integrations is calling `POST /api/upgrade-plan` from the browser right after the checkout modal resolves its `onSuccess` callback. Anyone who opens DevTools can replay that request—or close the browser tab right after paying so the callback never fires at all.
+
+Your **source of truth must be verified server-side webhooks** (plus a server-to-server payment fetch as a backup check):
+
+- Read the **raw request body** (not a re-serialized `JSON.stringify(req.body)`, which changes whitespace/key ordering) and verify the HMAC-SHA256 `X-Razorpay-Signature` header using constant-time comparison.
+- Store processed event IDs in PostgreSQL or Redis so duplicate webhook retries are **idempotent** and never double-credit or re-trigger side effects.
+
+```ts title="verify-razorpay-webhook.ts"
+import crypto from "node:crypto";
+
+export function verifyWebhookSignature(
+  rawBody: Buffer,
+  signature: string | undefined,
+  secret: string
+): boolean {
+  if (!signature) return false;
+
+  const expected = crypto
+    .createHmac("sha256", secret)
+    .update(rawBody)
+    .digest("hex");
+
+  const expectedBuf = Buffer.from(expected, "utf8");
+  const actualBuf = Buffer.from(signature, "utf8");
+
+  if (expectedBuf.length !== actualBuf.length) return false;
+  return crypto.timingSafeEqual(expectedBuf, actualBuf);
+}
+```
+
+## Enforce plan limits and RBAC on every backend endpoint
+
+Hiding a button in the React dashboard is UX, not security. Every API route tied to a paid feature—like higher campaign quotas, analytics exports, or team seats—must run through server middleware that checks both:
+
+1. **Role-based access (`RBAC`):** Is this user an admin or workspace owner allowed to change billing?
+2. **Active entitlement check:** Does this workspace's current subscription status (`active`, `past_due`, `cancelled`) and tier permit the requested action right now?
+
+Separating *what plan the user bought* from *the entitlements middleware that enforces it* also made plan upgrades and downgrades clean, testable, and impossible to bypass from a raw `curl` request.

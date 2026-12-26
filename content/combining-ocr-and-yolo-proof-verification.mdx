@@ -1,0 +1,46 @@
+---
+title: "Combining OCR and YOLO When One Model Isn't Enough to Verify Proof"
+publishedAt: "2025-10-18"
+updatedAt: "2025-10-18"
+author: "Ashitosh Lavhate"
+summary: "Why relying on a single CV or OCR model fails on messy real-world uploads, and how chaining detection, cropping, and verification solved it in DoOrDue."
+---
+
+When building **DoOrDue**—a platform where users stake money on finishing tasks and submit photo or document proof to unlock their stake—verification could not just be a toy demo. If someone uploads a random blurry screenshot or an unrelated desk photo, a naive classifier either approves garbage or rejects valid proof.
+
+Very quickly, I learned that **one model rarely solves a real-world verification problem**.
+
+## Why OCR alone or YOLO alone breaks
+
+Running raw OCR on an entire smartphone photo produces noisy text from posters in the background, laptop bezels, and random objects. On the flip side, running YOLO object detection alone tells you *a notebook or gym equipment is in the frame*, not whether the receipt, date, or task artifact is genuinely present.
+
+The accuracy jumped dramatically once I treated verification as a multi-stage pipeline instead of a single inference call:
+
+1. **Pre-check & metadata sanity:** Reject corrupted files, tiny resolutions, or obvious duplicate hashes up front before touching GPU/CPU inference.
+2. **YOLO region detection:** Detect relevant objects or document regions first and grab bounding-box coordinates with confidence thresholds.
+3. **Perspective/region crop + OCR:** Crop only the detected region of interest, apply basic contrast/deskew preprocessing with OpenCV, and run OCR on the clean crop instead of the cluttered full image.
+4. **Rule-weighted scoring:** Combine object confidence, OCR keyword/date match, and task-category rules into a structured verification score.
+
+```python title="verify_pipeline.py"
+def verify_submission(image, expected_keywords: list[str]):
+    detections = yolo_model.predict(image, conf=0.45)
+    if not detections:
+        return {"verified": False, "reason": "No relevant proof object detected"}
+
+    best_box = max(detections, key=lambda d: d.confidence)
+    cropped = crop_with_padding(image, best_box.xyxy, pad=12)
+
+    extracted_text, ocr_conf = run_ocr(preprocess_for_ocr(cropped))
+    matched = any(kw.lower() in extracted_text.lower() for kw in expected_keywords)
+
+    score = (0.55 * best_box.confidence) + (0.45 * ocr_conf if matched else 0.0)
+    return {
+        "verified": score >= 0.65,
+        "score": round(score, 3),
+        "matched_text": matched,
+    }
+```
+
+## Latency and fallback matter as much as accuracy
+
+Running heavy models synchronously inside a web request blocks the API worker and makes mobile uploads time out. Offloading verification to an async Python worker—and returning a clear `"pending_review"` state whenever confidence falls in the gray zone between `0.45` and `0.65`—kept false rejections low without making users stare at a spinner.

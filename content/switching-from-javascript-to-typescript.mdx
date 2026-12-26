@@ -1,0 +1,53 @@
+---
+title: "Why I Switched From Plain JavaScript to TypeScript (And Stopped Fighting Types)"
+publishedAt: "2024-12-08"
+updatedAt: "2024-12-08"
+author: "Ashitosh Lavhate"
+summary: "How moving off plain JavaScript stopped silent runtime bugs in my early projects once I stopped treating TypeScript like a chore."
+---
+
+For the first few months of building web apps, I avoided TypeScript because it felt like extra typing for things I already knew in my head. When you are building a small single-file component or a quick Express route, JavaScript feels fast.
+
+Then a project grows past ten files, you rename one field in an API response at 1 a.m., and half your UI silently renders `undefined` without throwing a single error until you click into the exact broken page.
+
+## Where JavaScript started costing me time
+
+The breaking point wasn't syntax—it was refactoring. Every time I changed a prop name or adjusted what an endpoint returned, I had to manually grep through components and guess whether I caught every call site. Half of my "debugging" was just `console.log(data)` to remind myself what shape an object actually had.
+
+With TypeScript enabled under `strict: true`, the compiler immediately pointed at every broken assumption before the dev server even finished reloading.
+
+## The mistake I made at the start
+
+My first week with TypeScript was miserable because I tried to annotate everything manually and reached for `any` whenever a library type looked intimidating. That gives you the worst of both worlds: noisy code with zero safety.
+
+Two habits changed everything for me:
+
+1. **Let inference do the work.** You rarely need to annotate local variables or simple return types when the compiler already knows them.
+2. **Use discriminated unions for async UI state** instead of three separate booleans (`isLoading`, `isError`, `data`).
+
+```ts title="fetch-state.ts"
+type RequestState<T> =
+  | { status: "idle" }
+  | { status: "loading" }
+  | { status: "error"; message: string }
+  | { status: "success"; data: T };
+
+function renderLabel<T>(state: RequestState<T>): string {
+  switch (state.status) {
+    case "idle":
+      return "Ready";
+    case "loading":
+      return "Loading...";
+    case "error":
+      return state.message;
+    case "success":
+      return "Loaded";
+  }
+}
+```
+
+With that pattern, it becomes impossible to accidentally read `state.data` while `status` is still `"loading"`.
+
+## What I still keep in mind
+
+TypeScript only checks your code at compile time—it does not magically validate JSON coming across the network at runtime. Pairing basic TypeScript interfaces with runtime validation at API boundaries was the next lesson, and it completely changed how confident I feel shipping changes.

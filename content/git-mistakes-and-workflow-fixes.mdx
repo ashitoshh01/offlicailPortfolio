@@ -1,0 +1,52 @@
+---
+title: "The Git Mistakes That Messed Up My Early Repos and How I Fixed My Workflow"
+publishedAt: "2024-12-22"
+updatedAt: "2024-12-22"
+author: "Ashitosh Lavhate"
+summary: "Lessons learned the hard way from committing .env files, pushing broken experiments to main, and untangling messy merge conflicts."
+---
+
+When I started pushing code to GitHub, Git was basically a save button for me: `git add .`, `git commit -m "update"`, `git push`. That works fine until you collaborate with someone else—or until your future self needs to figure out which change broke authentication three days ago.
+
+I made almost every beginner mistake in the book before I forced myself to clean up how I use version control.
+
+## Mistake 1: Running `git add .` blindly
+
+Early on, I accidentally committed `.env` files, build folders, and giant temporary assets because I staged the entire working directory without checking `git status` or `git diff`. Removing a leaked secret from commit history is way more painful than never staging it in the first place.
+
+Now, before committing anything:
+
+- I keep a strict `.gitignore` from commit one.
+- I run `git status` and review changes with `git diff` (or `git add -p` when I touched two unrelated things in the same file).
+
+## Mistake 2: Working directly on `main`
+
+Nothing slows down a hackathon or a team project faster than two people pushing half-finished features directly to `main`. One broken commit blocks everyone else from testing cleanly.
+
+Switching to short-lived feature branches kept `main` deployable at all times:
+
+```bash title="branch-workflow.sh"
+git checkout main
+git pull origin main
+git checkout -b feat/auth-middleware
+
+# work in small, focused commits
+git add src/middleware/auth.ts
+git commit -m "Add JWT verification middleware for protected routes"
+```
+
+## Mistake 3: Losing work while switching branches
+
+Before I understood `git stash`, I used to either copy files into a separate folder on my Desktop or make junk `"wip"` commits just to switch branches and check a teammate's bug. Stashing unsolved changes cleanly—or using `git restore` when an experiment goes nowhere—made jumping between tasks painless.
+
+```bash title="stash-basics.sh"
+git stash push -m "halfway through form validation"
+git checkout main
+# inspect or fix urgent bug
+git checkout feat/signup-flow
+git stash pop
+```
+
+## Keeping history readable
+
+You don't need a complicated enterprise branching model as a student or solo builder. Just separate unrelated work onto branches, keep commits small enough to revert safely, and write commit messages that explain *why* a change exists instead of `"fix"` or `"final v2"`.

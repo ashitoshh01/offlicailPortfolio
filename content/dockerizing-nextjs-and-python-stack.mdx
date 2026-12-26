@@ -1,0 +1,50 @@
+---
+title: "Dockerizing a Split Next.js and Python Stack Without Bloated Images"
+publishedAt: "2026-09-10"
+updatedAt: "2026-09-10"
+author: "Ashitosh Lavhate"
+summary: "How multi-stage builds, Next.js standalone output, .dockerignore hygiene, and non-root containers cut deploy times and surprises across environments."
+---
+
+When an application spans a Next.js frontend, a Django or FastAPI backend, PostgreSQL, and Redis, "it works on my machine" breaks the moment Python system libraries, Node versions, or environment variables drift between laptops and servers.
+
+My first Dockerfiles solved the drift problem—and created a new one: `1.8 GB` container images that took six minutes to rebuild on every push. Cleaning up how I build containers made deployments faster, safer, and predictable.
+
+## Multi-stage builds + `output: "standalone"` for Next.js
+
+Shipping the entire `node_modules` directory, TypeScript compiler, and build cache into production wastes hundreds of megabytes. Turning on `output: "standalone"` in `next.config.mjs` lets Next.js trace only the files needed at runtime, so the final runner image stays lean:
+
+```dockerfile title="Dockerfile.nextjs"
+FROM node:20-alpine AS deps
+WORKDIR /app
+COPY package.json pnpm-lock.yaml ./
+RUN corepack enable && pnpm install --frozen-lockfile
+
+FROM node:20-alpine AS builder
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY . .
+RUN corepack enable && pnpm build
+
+FROM node:20-alpine AS runner
+WORKDIR /app
+ENV NODE_ENV=production
+RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+
+COPY --from=builder --chown=appuser:appgroup /app/.next/standalone ./
+COPY --from=builder --chown=appuser:appgroup /app/.next/static ./.next/static
+COPY --from=builder --chown=appuser:appgroup /app/public ./public
+
+USER appuser
+EXPOSE 3000
+CMD ["node", "server.js"]
+```
+
+## Four small habits that fix 90% of container headaches
+
+1. **Maintain a strict `.dockerignore`:** Exclude `.git`, `node_modules`, `.next`, `__pycache__`, `.venv`, and local `.env` files so Docker's build context stays tiny and secrets never get baked into image layers.
+2. **Pin Python slim base images and wheel caches:** Install build tools (`gcc`, `libpq-dev`) only in a builder stage, build wheels, and copy only the compiled packages into a `python:3.12-slim` runtime stage.
+3. **Never run production apps as `root`:** Creating an unprivileged `appuser` limits blast radius if a dependency or parser ever gets compromised.
+4. **Use `HEALTHCHECK` and `depends_on: condition: service_healthy`:** In Compose setups, waiting for Postgres port `5432` to *accept connections* (`pg_isready`) prevents backend migration crashes on cold boot.
+
+Once your local Compose stack mirrors production containers closely, deployments stop feeling fragile.

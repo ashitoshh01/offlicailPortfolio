@@ -1,0 +1,55 @@
+---
+title: "Building a Terminal Debugger for Next.js Apps Using WebSockets"
+publishedAt: "2025-08-21"
+updatedAt: "2025-08-21"
+author: "Ashitosh Lavhate"
+summary: "How I built FlowLens to stream Next.js runtime events, navigation, and UI interactions to an interactive CLI dashboard without slowing down the app."
+---
+
+Browser DevTools are great at showing individual network requests or React component trees, but when you are debugging a multi-step Next.js flow—route transitions, button clicks, state triggers, and API responses interleaved together—jumping across three tabs breaks your train of thought.
+
+That frustration led me to build **FlowLens**, a CLI tool that renders a live execution timeline in the terminal while you interact with your Next.js app in the browser.
+
+## Separating instrumentation from presentation
+
+Running a heavy UI overlay *inside* the Next.js page itself competes with the app's own React tree and CSS. Streaming lightweight JSON events out to a separate Node.js WebSocket server keeps the browser fast and lets the terminal do the formatting and filtering.
+
+The flow looks like this:
+
+1. A lightweight client hook emits structured telemetry events (`route.change`, `ui.click`, `fetch.start`, `fetch.end`) over a local WebSocket connection.
+2. The CLI process receives those events, correlates them by timestamp and session ID, and updates an interactive terminal view.
+
+## Three engineering problems I didn't expect
+
+Building developer tools immediately exposes edge cases you ignore in normal web apps:
+
+- **Don't block the UI if the CLI isn't running.** If the WebSocket server is offline, the browser instrumentation must fail silently and back off cleanly without throwing unhandled promise rejections into the user's app.
+- **Avoid recursive tracing loops.** If your tracker hooks `fetch` or `console` and accidentally logs its own WebSocket transport or retry calls, it triggers an infinite storm of events. Always tag or exclude internal debugger endpoints and sockets.
+- **Batch rapid UI bursts.** Fast typing or scroll-linked events can fire dozens of times per second. Buffering events in a short 50ms queue and flushing them in batches keeps both the browser main thread and terminal rendering smooth.
+
+```ts title="event-buffer.ts"
+type TraceEvent = {
+  type: "route" | "interaction" | "network";
+  label: string;
+  ts: number;
+};
+
+export function createEventBuffer(sendBatch: (events: TraceEvent[]) => void) {
+  let queue: TraceEvent[] = [];
+  let timer: ReturnType<typeof setTimeout> | null = null;
+
+  return (event: TraceEvent) => {
+    queue.push(event);
+    if (!timer) {
+      timer = setTimeout(() => {
+        const batch = queue;
+        queue = [];
+        timer = null;
+        sendBatch(batch);
+      }, 50);
+    }
+  };
+}
+```
+
+Building FlowLens changed how I read third-party tooling: good dev tools are mostly careful lifecycle management, zero-friction failure modes, and clean event schemas.

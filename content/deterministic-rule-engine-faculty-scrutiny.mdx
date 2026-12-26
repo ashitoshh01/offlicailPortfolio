@@ -1,0 +1,60 @@
+---
+title: "Designing a Deterministic Rule Engine for University Faculty Scrutiny"
+publishedAt: "2026-12-18"
+updatedAt: "2026-12-18"
+author: "Ashitosh Lavhate"
+summary: "Why high-stakes UGC/AICTE eligibility screening needs an auditable rule engine with criterion-level justifications rather than black-box AI scoring."
+---
+
+Right now, I'm building and running a university-wide **Faculty Recruitment Portal** at DES Pune University, taking applications all the way from submission through committee shortlisting. The hardest piece isn't the forms or file uploads—it's automating **UGC and AICTE eligibility scrutiny** across hundreds of applicants without making mistakes nobody can explain.
+
+When people hear "automate screening" today, the default reflex is to throw resumes at an LLM and ask for a score. For university recruitment, that is the wrong tool.
+
+## Why black-box scoring fails compliance workflows
+
+If an applicant is marked *Eligible* or *Not Eligible* for an Assistant Professor or Associate Professor post, a review committee cannot accept *"the model scored them 68/100."* Every decision must trace back to an exact regulatory clause: minimum PhD/NET/SET requirements, degree percentages, teaching experience durations, and publication/API thresholds.
+
+A **deterministic rule engine** guarantees two things an LLM never can:
+
+1. **Reproducibility:** Running scrutiny twice on the same candidate record always yields the exact same result.
+2. **Criterion-level justification:** Every single rule emits a structured verdict (`PASS`, `FAIL`, or `NEEDS_REVIEW`) alongside the exact threshold, the candidate's computed value, and the human-readable reason.
+
+## Structuring rules as composable, inspectable predicates
+
+Instead of burying eligibility checks inside one giant `if/else` controller function, I modeled each UGC/AICTE criterion as a standalone pure evaluator with explicit inputs and outputs:
+
+```ts title="scrutiny-rule.ts"
+export type RuleVerdict = "PASS" | "FAIL" | "NEEDS_REVIEW";
+
+export interface CriterionResult {
+  ruleId: string;
+  label: string;
+  verdict: RuleVerdict;
+  expected: string;
+  actual: string;
+  justification: string;
+}
+
+export function evaluateTeachingExperience(
+  totalMonths: number,
+  requiredMonths: number
+): CriterionResult {
+  const passed = totalMonths >= requiredMonths;
+  return {
+    ruleId: "AICTE_EXP_MIN",
+    label: "Minimum Post-Qualification Experience",
+    verdict: passed ? "PASS" : "FAIL",
+    expected: `>= ${requiredMonths} months`,
+    actual: `${totalMonths} months`,
+    justification: passed
+      ? `Meets minimum ${requiredMonths}-month requirement with ${totalMonths} months recorded.`
+      : `Short by ${requiredMonths - totalMonths} months against the ${requiredMonths}-month threshold.`,
+  };
+}
+```
+
+## Handling messy real-world academic data and bulk runs
+
+Real candidate records rarely fit clean happy paths—overlapping part-time/full-time teaching dates, PhD registration vs. award dates, and category-based relaxations all create edge cases. Surfacing `"NEEDS_REVIEW"` explicitly for ambiguous intervals lets human reviewers inspect only the flagged rows while bulk scrutiny processes clean cases in seconds.
+
+Good software engineering isn't about forcing AI into every problem—it's about choosing deterministic, auditable systems where accountability matters most.

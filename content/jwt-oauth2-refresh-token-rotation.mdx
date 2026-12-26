@@ -1,0 +1,48 @@
+---
+title: "JWT, OAuth2, and Refresh Token Rotation: Lessons From Building Auth Twice"
+publishedAt: "2026-06-19"
+updatedAt: "2026-06-19"
+author: "Ashitosh Lavhate"
+summary: "Why storing long-lived JWTs in localStorage fails in production, and how short-lived access tokens with HttpOnly refresh rotation and reuse detection work."
+---
+
+The first time you implement JWT authentication, it feels deceptively easy: sign a 7-day token on login, put it in `localStorage`, attach `Authorization: Bearer ...`, and ship it.
+
+Then you run into the real questions once you build an actual product—like we did across Next.js and Python services at Erfinden: how do you log someone out immediately if an account is compromised? What happens if an XSS dependency reads `localStorage`? And how do you combine email/password login cleanly with OAuth2 providers?
+
+## Short-lived access tokens + rotating `HttpOnly` refresh tokens
+
+You cannot easily revoke a stateless JWT before it expires without querying a blacklist on every single request (which defeats half the point of stateless verification).
+
+The balanced pattern that works reliably across separate frontend and backend deployments is:
+
+- **Access token (`10–15 min` TTL):** Signed JWT kept in memory (or short-lived cookie) with minimal claims (`sub`, `role`). Fast to verify in middleware without hitting the database on every read.
+- **Refresh token (`7–30 days` TTL):** Opaque random secret stored hashed in PostgreSQL/Redis and sent to the browser **only** inside an `HttpOnly`, `Secure`, `SameSite=Lax` cookie so client-side JavaScript cannot read it.
+
+## Reuse detection catches stolen refresh tokens
+
+When the client calls `/auth/refresh`, the server shouldn't just hand back a new access token—it should **rotate** the refresh token too:
+
+1. Invalidate the submitted refresh token and issue a fresh one linked to the same token family (`family_id`).
+2. If an already-used refresh token is ever presented again, assume either the legitimate user or an attacker replayed a stolen token—and immediately **revoke the entire `family_id`** so both sessions are forced to re-authenticate.
+
+```python title="refresh_rotation.py"
+def rotate_refresh_token(db, presented_token_hash: str):
+    record = db.find_token_by_hash(presented_token_hash)
+    if not record:
+        raise AuthError("Invalid refresh token")
+
+    if record.revoked or record.used:
+        # Possible token theft / replay: nuke the whole session family
+        db.revoke_token_family(record.family_id)
+        raise AuthError("Refresh token reuse detected; session revoked")
+
+    db.mark_token_used(record.id)
+    new_refresh = db.issue_token(user_id=record.user_id, family_id=record.family_id)
+    new_access = sign_access_jwt(user_id=record.user_id)
+    return new_access, new_refresh
+```
+
+## OAuth2 without mixing up identities
+
+When linking Google/GitHub OAuth2 with existing password accounts, never merge accounts purely on an unverified `email` field—always check `email_verified === true` from the provider's ID token and store `(provider, provider_account_id)` separately so login methods stay explicit and auditable.

@@ -1,0 +1,60 @@
+---
+title: "Designing My First Real REST API Without Guessing Status Codes"
+publishedAt: "2025-02-04"
+updatedAt: "2025-02-04"
+author: "Ashitosh Lavhate"
+summary: "Moving past endpoints that return 200 OK for errors and learning how consistent contracts, validation, and HTTP semantics save frontend headaches."
+---
+
+In my earliest full-stack builds, almost every backend route returned `200 OK` with `{ success: false, message: "Something went wrong" }`. On the frontend, every `fetch` call had to unwrap custom flags because HTTP status codes didn't actually mean anything.
+
+Once I started building APIs that other teammates—and my own TypeScript clients—had to consume, that inconsistency became the single biggest source of bugs.
+
+## Stop hiding errors inside `200 OK`
+
+HTTP already gives you a shared language so clients know what happened before even parsing the JSON body:
+
+- `201 Created` when a resource is actually created (`POST`)
+- `204 No Content` when a delete or toggle succeeds with nothing to return
+- `400 Bad Request` or `422 Unprocessable Entity` when validation fails
+- `401 Unauthorized` when the user is not authenticated, vs. `403 Forbidden` when they are logged in but lack permission
+- `409 Conflict` when a unique record (like an email or slug) already exists
+
+Keeping `401` and `403` distinct is especially important: your frontend interceptor should only trigger a token refresh or login redirect on `401`, never on `403`.
+
+## Validate at the edge, not inside the database error handler
+
+Early on, I would pass `req.body` straight into an ORM or SQL query and rely on database errors to reject bad inputs. That leaks internal constraints and produces unhelpful messages.
+
+Parsing inputs with a schema validator (like Zod in Node/TypeScript or Pydantic in Python) before touching the database guarantees the handler only works with clean, typed data:
+
+```ts title="create-project-route.ts"
+import { z } from "zod";
+
+const CreateItemSchema = z.object({
+  title: z.string().trim().min(3).max(120),
+  category: z.enum(["announcement", "assignment", "event"]),
+});
+
+export async function createItemHandler(body: unknown) {
+  const parsed = CreateItemSchema.safeParse(body);
+  if (!parsed.success) {
+    return {
+      status: 422,
+      payload: {
+        error: {
+          code: "VALIDATION_ERROR",
+          details: parsed.error.flatten().fieldErrors,
+        },
+      },
+    };
+  }
+
+  // parsed.data is strictly typed from here onward
+  return { status: 201, payload: { data: parsed.data } };
+}
+```
+
+## One predictable response shape
+
+Whether an endpoint returns a single record, a paginated list, or an error, keeping the envelope consistent means you write error-handling logic once on the client instead of per-page. That small discipline alone removed dozens of edge-case crashes in my later projects.

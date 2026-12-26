@@ -1,0 +1,43 @@
+---
+title: "Detecting Manufacturing Defects With ResNet50 and PaDiM Anomaly Heatmaps"
+publishedAt: "2025-12-06"
+updatedAt: "2025-12-06"
+author: "Ashitosh Lavhate"
+summary: "Why standard supervised classification breaks on industrial defects, and how ResNet50 patch embeddings with PaDiM generate localized anomaly heatmaps."
+---
+
+If you try to build a manufacturing quality inspection system with standard supervised classification (`good` vs. `defective`), you hit a wall on day one: factories have thousands of photos of *normal* parts and almost zero examples of every weird scratch, dent, misalignment, or burn mark that might happen next month.
+
+While building an AI Visual Inspection SaaS, switching from supervised classifiers to **PaDiM (Patch Distribution Modeling)** completely changed what the system could catch.
+
+## How PaDiM works without labeled defect images
+
+Instead of training a model on defect labels, PaDiM only learns what **"normal"** looks like:
+
+1. Pass defect-free reference images through a pretrained **ResNet50** backbone and extract intermediate feature maps from multiple layers (capturing both fine texture edges and higher-level structure).
+2. Divide the spatial feature map into patches. At each patch coordinate, compute the mean vector and covariance matrix across the normal training set, modeling normal appearance as a multivariate Gaussian distribution.
+3. At inference time, compute the **Mahalanobis distance** between each test image patch and its corresponding learned normal distribution.
+
+Patches that deviate sharply from normal produce high distance scores—which upsample cleanly into a pixel-level **anomaly heatmap** showing *where* the defect is, not just a binary flag.
+
+## Turning heatmaps into actionable inspection reports
+
+A raw heatmap matrix helps an ML engineer, not a floor supervisor. In our Flask + React pipeline, we turned the raw anomaly map into two outputs:
+
+- **Visual overlay:** Blend the normalized heatmap over the original part image so operators can immediately spot hairline cracks or surface anomalies.
+- **Structured report generation:** Pass compact summary metrics (peak anomaly score, affected bounding region, defect area percentage) to the Groq API to generate concise, human-readable inspection notes and recommended checks.
+
+```python title="anomaly_score.py"
+import numpy as np
+
+def mahalanobis_patch_map(embeddings: np.ndarray, mean: np.ndarray, inv_cov: np.ndarray) -> np.ndarray:
+    # embeddings shape: (H, W, D)
+    diff = embeddings - mean
+    # Compute sqrt((x - mu)^T * Sigma^-1 * (x - mu)) per patch
+    dist_sq = np.einsum("hwd,hwde,hwe->hw", diff, inv_cov, diff)
+    return np.sqrt(np.maximum(dist_sq, 0.0))
+```
+
+## Practical lesson from deployment
+
+Calibration is everything. Lighting shifts on a camera rig can raise baseline Mahalanobis distances across the whole part, so normalizing camera exposure and calibrating threshold quantiles on a held-out validation set of clean parts matters far more than swapping ResNet backbones.

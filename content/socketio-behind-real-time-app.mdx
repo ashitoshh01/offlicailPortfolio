@@ -1,0 +1,55 @@
+---
+title: "What Actually Happens When You Put Socket.IO Behind a Real-Time App"
+publishedAt: "2025-04-14"
+updatedAt: "2025-04-14"
+author: "Ashitosh Lavhate"
+summary: "Notes from building a real-time academic announcement platform: room authorization, connection drops, and why WebSockets are never emit-and-forget."
+---
+
+When I built ReachFirst to route teacher announcements to the right classes and divisions in real time, adding Socket.IO initially felt effortless. Five lines on the server, five lines on the client, and messages showed up instantly without refreshing the browser.
+
+Then we started testing real scenarios—people switching tabs, Wi-Fi dropping in college corridors, and users inspecting network requests—and I realized real-time code fails in subtle ways that standard REST routes never hit.
+
+## Never trust the client to choose its own room
+
+A common tutorial pattern looks like `socket.on("join-room", (roomId) => socket.join(roomId))`. That is an immediate authorization bug: any logged-in student could emit a different class or faculty room ID and receive private broadcasts.
+
+Instead, verify the JWT during the Socket.IO handshake and derive the rooms strictly on the server from the user's database record or role:
+
+```ts title="socket-auth.ts"
+io.use(async (socket, next) => {
+  const token = socket.handshake.auth?.token;
+  if (!token) {
+    return next(new Error("Authentication required"));
+  }
+
+  try {
+    const user = verifyAccessToken(token);
+    socket.data.user = user;
+    next();
+  } catch {
+    next(new Error("Invalid or expired token"));
+  }
+});
+
+io.on("connection", async (socket) => {
+  const rooms = await getAuthorizedRoomsForUser(socket.data.user.id);
+  for (const room of rooms) {
+    socket.join(room);
+  }
+});
+```
+
+## Socket events are not durable storage
+
+WebSockets deliver messages to clients that are *currently* connected. If a student's phone goes offline for two minutes while an urgent division notice goes out, a pure socket emit disappears into thin air.
+
+The reliable architecture is:
+
+1. **Persist first.** Save the announcement to PostgreSQL via the API (or transactionally before broadcasting).
+2. **Emit second.** Broadcast the saved record (with its `id` and `createdAt` timestamp) to the matching rooms.
+3. **Sync on reconnect.** Whenever the socket reconnects, fetch any messages newer than the client's last seen timestamp and deduplicate by `id`.
+
+## Cleaning up listeners on the React side
+
+In React, forgetting to unsubscribe inside `useEffect` or attaching listeners inside render paths creates duplicate event handlers—so one announcement renders two or three times after navigating between pages. Keeping one shared socket instance per authenticated session and cleaning up every `socket.off(...)` in `useEffect` saved us from hours of phantom duplicate notifications.

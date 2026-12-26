@@ -1,0 +1,50 @@
+---
+title: "Vertical vs. Horizontal Scaling: When Redis and a Load Balancer Actually Matter"
+publishedAt: "2026-10-27"
+updatedAt: "2026-10-27"
+author: "Ashitosh Lavhate"
+summary: "A practical breakdown of scaling a deployed web app: why caching and DB pooling come before multiple servers, and what breaks when you finally scale horizontally."
+---
+
+Every architecture diagram on the internet jumps straight to six microservices behind a load balancer. In reality, spinning up multiple replicas before fixing slow queries or in-memory state just multiplies your bugs across more machines.
+
+After taking several full-stack platforms into production—including handling 30,000+ lawyer profiles and real-time dashboards—here is the order that actually works when traffic grows.
+
+## Step 1: Squeeze vertical scaling and caching first
+
+**Vertical scaling** (giving one node more CPU/RAM) is boring and underrated. Before running multiple app instances, check where latency actually comes from:
+
+- **Fix hot queries and add Redis caching:** Caching expensive read-heavy queries (like directory search facets, analytics summaries, or public profiles) in Redis with short TTLs drops database CPU dramatically without changing your deployment topology.
+- **Move heavy jobs off the request thread:** PDF parsing, image/ML inference, and bulk email/WhatsApp dispatch belong in background worker queues, not inside synchronous HTTP handlers.
+
+## Step 2: What breaks when you scale horizontally
+
+**Horizontal scaling**—running multiple stateless app instances behind a load balancer like Nginx, Caddy, or a cloud ALB—is what gives you high availability and zero-downtime rolling deploys. But the moment you run `replicas: 3`, anything stored in a single server's local RAM breaks:
+
+- **Local files and in-memory sessions disappear between requests.** Store uploads in object storage (S3/R2) and sessions/rate-limit counters in Redis so any backend replica can serve the next request.
+- **Socket.IO broadcasts only reach one node's clients** unless you wire the `@socket.io/redis-adapter` so events fan out across every instance.
+- **Database connections exhaust fast.** Three backend instances plus worker pods opening 20 connections each will hit Postgres connection limits quickly; put **PgBouncer** (transaction pooling) in front of Postgres.
+
+```nginx title="nginx-lb.conf"
+upstream app_backend {
+    least_conn;
+    server app_1:8000 max_fails=3 fail_timeout=15s;
+    server app_2:8000 max_fails=3 fail_timeout=15s;
+}
+
+server {
+    listen 80;
+
+    location /api/ {
+        proxy_pass http://app_backend;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+```
+
+## Health checks and rate limiting at the edge
+
+Pairing `least_conn` load balancing with real `/healthz` endpoints (that verify DB + Redis reachability) ensures failing instances stop receiving traffic automatically, while edge rate limiting protects downstream workers before bad traffic hits your database. Scale vertically to stay simple; scale horizontally when you need resilience and throughput.
